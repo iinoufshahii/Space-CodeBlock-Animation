@@ -1,0 +1,48 @@
+# Builds the animation and runs it for a few seconds on a virtual screen,
+# so every pull request is checked even without a compiler on the PC.
+name: Build and run
+
+on:
+  push:
+    branches: [main, staging, develop]
+  pull_request:
+
+jobs:
+  build-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install compiler and OpenGL libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ freeglut3-dev xvfb xdotool imagemagick
+
+      - name: Compile
+        run: g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
+
+      - name: Run and take screenshots
+        run: |
+          mkdir -p screenshots
+          Xvfb :99 -screen 0 1300x800x24 &
+          export DISPLAY=:99
+          sleep 2
+          ./space &
+          APP=$!
+          sleep 3
+          import -window root screenshots/1-intro.png
+          xdotool search --name "Spaceship Launch" windowfocus --sync key space || true
+          sleep 6
+          import -window root screenshots/2-launch.png
+          sleep 15
+          import -window root screenshots/3-deep-space.png
+          # The app must still be running: a crash fails the check.
+          kill -0 $APP
+          kill $APP
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
