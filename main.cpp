@@ -291,7 +291,6 @@ void DrawSatellite() {
     glVertex2f(-bodyLength / 2.0f, bodyWidth / 2.0f);
     glEnd();
 
-    glBegin(GL_POLYGON);
     glColor3f(0.8f, 0.0f, 0.0f);
     float headRadius = 1.5f;
     glBegin(GL_POLYGON);
