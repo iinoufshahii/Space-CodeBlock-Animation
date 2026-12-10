@@ -979,6 +979,12 @@ void Timer(int value) {
 
     if (launch) {
         //spaceshipPosY += 5.0f; // Adjust speed as needed
+        // Lift the ship off the ground up to cruising height, then hold it
+        // there while the world scrolls past.
+        const float cruisingHeight = 400.0f;
+        if (spaceshipPosY < cruisingHeight) {
+            spaceshipPosY += 3.0f;
+        }
         for (int i = 0; i < numStars; ++i) {
         starBrightness[i] += ((rand() % 100) / 5000.0f) - 0.01f;
         if (starBrightness[i] < 0.5f) starBrightness[i] = 0.5f;
@@ -1047,7 +1053,8 @@ void Timer(int value) {
             launch = false; // Reset launch state
             // Switch to new scene
             glutDisplayFunc(Display);
-            glutTimerFunc(0, Timer, 0); // Start the timer for new scene
+            // The timer is already running (it re-arms itself below), so
+            // starting a second one here would double the animation speed.
         }
     }
 
