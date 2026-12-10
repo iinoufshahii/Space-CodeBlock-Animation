@@ -1,0 +1,62 @@
+# Space Exploration: a C++ OpenGL animation
+
+![Build and run](https://github.com/iinoufshahii/Space-CodeBlock-Animation/actions/workflows/build.yml/badge.svg)
+
+A 2D animated space scene built with C++, OpenGL and GLUT in Code::Blocks.
+A spaceship waits on a red planet. Press Space and it launches, climbing past mountains,
+a glowing moon and a space station into deep space, where stars, asteroids, planets,
+a satellite, enemy ships and cosmic aliens drift by.
+
+<!-- A demo GIF goes here once it is recorded: docs/demo.gif -->
+
+Made for the Graphic Animation course (MMD2205) in July 2024 by
+**Riqkesh, Odilon, Razan and Nouf**.
+
+## Controls
+
+| Key | What it does |
+|---|---|
+| Space | Launch the spaceship |
+| A / D | Move the ship left / right |
+| Esc | Quit |
+
+## What's in the scene
+
+- **Intro titles:** the course name, "SPACE EXPLORATION" and the team names, which float upward.
+- **Launch site:** a red planet with craters, mountains, a glowing moon and an orbiting space station.
+- **Deep space:** 2,000 twinkling stars, 100 jagged asteroids, shaded planets, a spinning satellite,
+  three enemy ships and two wobbly pink aliens.
+- Everything is drawn from basic OpenGL shapes (triangles, quads, polygons and points).
+  There are no image files.
+
+## Run it
+
+### Windows with Code::Blocks (the original setup)
+1. Install Code::Blocks with MinGW, plus GLUT (`glut32` library and `GL/glut.h`).
+2. Open `SpaceFinal.cbp`.
+3. Build and run (F9).
+
+### Linux, or any machine with g++ and freeglut
+```bash
+sudo apt-get install g++ freeglut3-dev
+g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
+./space
+```
+
+Every pull request is also built and run automatically on GitHub (see `.github/workflows/build.yml`),
+which saves screenshots of the intro, the launch and deep space.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `main.cpp` | The whole animation |
+| `SpaceFinal.cbp` | Code::Blocks project file |
+| `drafts/Space/` | The earlier first draft, kept for reference |
+| `.github/workflows/build.yml` | Automatic build-and-run check |
+
+## Branches
+
+- `main`: the released version
+- `staging`: being tested before release
+- `develop`: new work lands here first, through pull requests from `feature/...` branches
