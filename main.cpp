@@ -1113,16 +1113,16 @@ if (moveText) {
         displayStrokeText(25, 250, 0.3f, "SPACE EXPLORATION");
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(200, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(126, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(250, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(236, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(300, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(333, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(350, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(424, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glPopMatrix();
 
