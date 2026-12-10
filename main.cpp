@@ -1142,6 +1142,19 @@ void Initial() {
     InitializeCosmicAliens();
 }
 
+// Keep the 600 x 800 scene at its real shape in any window size.
+// The scene is centred and the spare space on the sides stays black.
+void Reshape(int width, int height) {
+    const float sceneAspect = 600.0f / 800.0f;
+    int viewW = width;
+    int viewH = static_cast<int>(width / sceneAspect);
+    if (viewH > height) {
+        viewH = height;
+        viewW = static_cast<int>(height * sceneAspect);
+    }
+    glViewport((width - viewW) / 2, (height - viewH) / 2, viewW, viewH);
+}
+
 int main(int argc, char** argv) {
     srand(static_cast<unsigned>(time(0)));
     glutInit(&argc, argv);
@@ -1151,6 +1164,7 @@ int main(int argc, char** argv) {
     glutCreateWindow("Spaceship Launch to Space");
     Initial();
     glutDisplayFunc(Display);
+    glutReshapeFunc(Reshape);
     glutKeyboardFunc(HandleKeypress);
     glutTimerFunc(0, Timer, 0);
     glutMainLoop();
