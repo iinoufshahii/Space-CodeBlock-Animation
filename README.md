@@ -7,7 +7,9 @@ A spaceship waits on a red planet. Press Space and it launches, climbing past mo
 a glowing moon and a space station into deep space, where stars, asteroids, planets,
 a satellite, enemy ships and cosmic aliens drift by.
 
-<!-- A demo GIF goes here once it is recorded: docs/demo.gif -->
+<p align="center">
+  <img src="docs/demo.gif" alt="Demo: intro titles, spaceship launch and the flight into deep space" width="360">
+</p>
 
 Made for the Graphic Animation course (MMD2205) in July 2024 by
 **Riqkesh, Odilon, Razan and Nouf**.
