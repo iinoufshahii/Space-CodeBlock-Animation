@@ -1,4 +1,6 @@
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <GL/glut.h>
 #include <vector>
 #include <cstdlib>
@@ -289,7 +291,6 @@ void DrawSatellite() {
     glVertex2f(-bodyLength / 2.0f, bodyWidth / 2.0f);
     glEnd();
 
-    glBegin(GL_POLYGON);
     glColor3f(0.8f, 0.0f, 0.0f);
     float headRadius = 1.5f;
     glBegin(GL_POLYGON);
@@ -856,6 +857,9 @@ glEnd();
     glColor3f(0.0f, 0.0f, 0.0f);
     DrawCircle(moonX, moonY + yOffset, moonRadius, 100);
 
+    // Blending must be on for the see-through glow to show.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(1.0f, 1.0f, 1.0f, 0.5);
     glVertex2f(moonX, moonY + yOffset);
@@ -868,6 +872,7 @@ glEnd();
         glVertex2f(moonX + x, moonY + y + yOffset);
     }
     glEnd();
+    glDisable(GL_BLEND);
 
 
 //crater on the moon
@@ -978,6 +983,12 @@ void Timer(int value) {
 
     if (launch) {
         //spaceshipPosY += 5.0f; // Adjust speed as needed
+        // Lift the ship off the ground up to cruising height, then hold it
+        // there while the world scrolls past.
+        const float cruisingHeight = 400.0f;
+        if (spaceshipPosY < cruisingHeight) {
+            spaceshipPosY += 3.0f;
+        }
         for (int i = 0; i < numStars; ++i) {
         starBrightness[i] += ((rand() % 100) / 5000.0f) - 0.01f;
         if (starBrightness[i] < 0.5f) starBrightness[i] = 0.5f;
@@ -1034,7 +1045,6 @@ void Timer(int value) {
             cosmicAliens[i].y = 800 + rand() % 2400;
             cosmicAliens[i].x = rand() % 600;
             cosmicAliens[i].size = (rand() % 50) + 30;
-            cosmicAliens[i].size = (rand() % 3) + 1;
         }
     }
 
@@ -1046,7 +1056,8 @@ void Timer(int value) {
             launch = false; // Reset launch state
             // Switch to new scene
             glutDisplayFunc(Display);
-            glutTimerFunc(0, Timer, 0); // Start the timer for new scene
+            // The timer is already running (it re-arms itself below), so
+            // starting a second one here would double the animation speed.
         }
     }
 
@@ -1102,16 +1113,16 @@ if (moveText) {
         displayStrokeText(25, 250, 0.3f, "SPACE EXPLORATION");
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(200, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(126, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(250, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(236, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(300, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(333, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(350, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(424, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glPopMatrix();
 
@@ -1121,10 +1132,11 @@ if (moveText) {
     textPosY += 2.0f; // Move text upwards after 5 seconds
     textSize += 0.01f; // Increase text size
 }
+    }
 
+    // Show the finished frame every time, not only while the intro is on.
     glFlush();
     glutSwapBuffers(); // Use double buffering
-}
 }
 // Initialization function to set up OpenGL
 void Initial() {
@@ -1140,6 +1152,19 @@ void Initial() {
     InitializeCosmicAliens();
 }
 
+// Keep the 600 x 800 scene at its real shape in any window size.
+// The scene is centred and the spare space on the sides stays black.
+void Reshape(int width, int height) {
+    const float sceneAspect = 600.0f / 800.0f;
+    int viewW = width;
+    int viewH = static_cast<int>(width / sceneAspect);
+    if (viewH > height) {
+        viewH = height;
+        viewW = static_cast<int>(height * sceneAspect);
+    }
+    glViewport((width - viewW) / 2, (height - viewH) / 2, viewW, viewH);
+}
+
 int main(int argc, char** argv) {
     srand(static_cast<unsigned>(time(0)));
     glutInit(&argc, argv);
@@ -1149,6 +1174,7 @@ int main(int argc, char** argv) {
     glutCreateWindow("Spaceship Launch to Space");
     Initial();
     glutDisplayFunc(Display);
+    glutReshapeFunc(Reshape);
     glutKeyboardFunc(HandleKeypress);
     glutTimerFunc(0, Timer, 0);
     glutMainLoop();
