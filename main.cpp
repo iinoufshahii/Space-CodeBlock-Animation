@@ -857,6 +857,9 @@ glEnd();
     glColor3f(0.0f, 0.0f, 0.0f);
     DrawCircle(moonX, moonY + yOffset, moonRadius, 100);
 
+    // Blending must be on for the see-through glow to show.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(1.0f, 1.0f, 1.0f, 0.5);
     glVertex2f(moonX, moonY + yOffset);
@@ -869,6 +872,7 @@ glEnd();
         glVertex2f(moonX + x, moonY + y + yOffset);
     }
     glEnd();
+    glDisable(GL_BLEND);
 
 
 //crater on the moon
@@ -1041,7 +1045,6 @@ void Timer(int value) {
             cosmicAliens[i].y = 800 + rand() % 2400;
             cosmicAliens[i].x = rand() % 600;
             cosmicAliens[i].size = (rand() % 50) + 30;
-            cosmicAliens[i].size = (rand() % 3) + 1;
         }
     }
 
@@ -1129,10 +1132,11 @@ if (moveText) {
     textPosY += 2.0f; // Move text upwards after 5 seconds
     textSize += 0.01f; // Increase text size
 }
+    }
 
+    // Show the finished frame every time, not only while the intro is on.
     glFlush();
     glutSwapBuffers(); // Use double buffering
-}
 }
 // Initialization function to set up OpenGL
 void Initial() {
