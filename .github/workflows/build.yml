@@ -10,6 +10,7 @@ on:
 jobs:
   build-and-run:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +58,8 @@ jobs:
           ./space --demo &
           APP=$!
           sleep 1
-          ffmpeg -y -loglevel error -f x11grab -video_size 1300x800 -framerate 24 -i :99 -t 32 \
+          # -nostdin: otherwise ffmpeg waits for keyboard input and never ends
+          timeout 120 ffmpeg -nostdin -y -loglevel error -f x11grab -video_size 1300x800 -framerate 24 -i :99 -t 32 \
             -vf "crop=600:800:350:0,fps=12,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" \
             demo/demo.gif
           kill -0 $APP
