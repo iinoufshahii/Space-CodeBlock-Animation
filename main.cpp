@@ -1,9 +1,13 @@
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <GL/glut.h>
 #include <vector>
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 
 // Constants for the number of various objects
 const int numStars = 2000;
@@ -32,6 +36,8 @@ float spaceshipPosY = 180.0f;
 float moveSpeed = 10.0f; // Adjust this value to control the movement speed
 
 bool launch = false; // Track if the spaceship is launching
+bool gameOver = false; // True once the player runs out of lives
+void HandleGameKeyDown(unsigned char key);
 
 // Structs to define Asteroids, Planets, and Satellites
 struct Asteroid {
@@ -289,7 +295,6 @@ void DrawSatellite() {
     glVertex2f(-bodyLength / 2.0f, bodyWidth / 2.0f);
     glEnd();
 
-    glBegin(GL_POLYGON);
     glColor3f(0.8f, 0.0f, 0.0f);
     float headRadius = 1.5f;
     glBegin(GL_POLYGON);
@@ -412,11 +417,19 @@ void drawSpaceStation() {
 }
 
 // Draw an enemy ship with given offsets
+void DrawEnemyShape();
 void EnemyShip(float offsetX, float offsetY) {
     glPushMatrix();
     glTranslatef(200.0f + offsetX, 2500.0f + offsetY + yOffset, 0.0f);
     glScalef(1.0f / 3.0f, 1.0f / 3.0f, 1.0f);
+    DrawEnemyShape();
+    glPopMatrix();
+}
 
+// The enemy ship's shape in its own coordinates (about x 155-445, y 0-505,
+// nose pointing down). EnemyShip() places and scales it; the game reuses it
+// for the enemies that attack the player.
+void DrawEnemyShape() {
     float radius;
 
     glColor3f(0.0, 1.0, 0.0);
@@ -482,8 +495,6 @@ void EnemyShip(float offsetX, float offsetY) {
     glVertex2f(342.72, 326.02);
     glVertex2f(373.98, 357.28);
     glEnd();
-
-    glPopMatrix();
 }
 
 // Draw the filled spaceship
@@ -784,9 +795,348 @@ void HandleKeypress(unsigned char key, int x, int y) {
             exit(0);
     }
     glutPostRedisplay(); // Redraw the scene with the updated position
-    if (key == ' ') { // Spacebar pressed
+    // Space launches once; it is ignored mid-flight and on the game-over screen
+    if (key == ' ' && !launch && !gameOver) { // Spacebar pressed
         launch = true;
             spaceshipPosY+=2.0f;
+    }
+    HandleGameKeyDown(key);
+}
+
+// ---- Engine flame and exhaust trail --------------------------------------
+// The flame flickers under the nozzle while the engine is on, and small
+// puffs of exhaust drift down from it and fade away.
+const int numExhaust = 60;
+struct ExhaustPuff {
+    float x, y;
+    float size;
+    float life; // 1 = just born, 0 = gone
+};
+ExhaustPuff exhaust[numExhaust];
+int nextExhaust = 0;
+float liftSpeed = 0.0f; // Grows during lift-off so the ship eases upward
+
+// Spawn one puff at the nozzle (called every frame while launching)
+void SpawnExhaust() {
+    ExhaustPuff& p = exhaust[nextExhaust];
+    p.x = spaceshipPosX + (rand() % 13 - 6);
+    p.y = spaceshipPosY - 115.0f;
+    p.size = 4.0f + rand() % 4;
+    p.life = 1.0f;
+    nextExhaust = (nextExhaust + 1) % numExhaust;
+}
+
+// Move puffs down, grow them and fade them out
+void UpdateExhaust() {
+    for (int i = 0; i < numExhaust; ++i) {
+        if (exhaust[i].life <= 0.0f) continue;
+        exhaust[i].y -= 4.0f;
+        exhaust[i].x += (rand() % 3 - 1) * 0.5f;
+        exhaust[i].size += 0.25f;
+        exhaust[i].life -= 0.025f;
+    }
+}
+
+void DrawFlameTrail() {
+    if (!launch) return;
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    // Exhaust puffs: warm orange that cools to grey as they fade
+    for (int i = 0; i < numExhaust; ++i) {
+        const ExhaustPuff& p = exhaust[i];
+        if (p.life <= 0.0f) continue;
+        glColor4f(0.6f + 0.4f * p.life, 0.4f * p.life + 0.3f, 0.3f, p.life * 0.6f);
+        DrawCircle(p.x, p.y, p.size, 12);
+    }
+
+    float nozzleY = spaceshipPosY - 110.0f;
+    float flicker = (rand() % 20);
+
+    // Outer flame: red-orange, longer
+    glBegin(GL_TRIANGLES);
+    glColor4f(1.0f, 0.35f, 0.0f, 0.9f);
+    glVertex2f(spaceshipPosX - 11.0f, nozzleY);
+    glVertex2f(spaceshipPosX + 11.0f, nozzleY);
+    glColor4f(1.0f, 0.1f, 0.0f, 0.0f);
+    glVertex2f(spaceshipPosX, nozzleY - 55.0f - flicker);
+    glEnd();
+
+    // Inner flame: bright yellow-white core, shorter
+    glBegin(GL_TRIANGLES);
+    glColor4f(1.0f, 1.0f, 0.7f, 1.0f);
+    glVertex2f(spaceshipPosX - 6.0f, nozzleY);
+    glVertex2f(spaceshipPosX + 6.0f, nozzleY);
+    glColor4f(1.0f, 0.8f, 0.0f, 0.0f);
+    glVertex2f(spaceshipPosX, nozzleY - 30.0f - flicker * 0.5f);
+    glEnd();
+
+    glDisable(GL_BLEND);
+}
+
+// ---- Dodge game ----------------------------------------------------------
+// Once the ship reaches cruising height, enemy ships dive from the top.
+// Steer with A / D or the arrow keys to dodge them. Every enemy that gets
+// past you scores a point; a hit costs a life. Lose all three and it is
+// game over: press R to play again.
+void displayRasterText(float x, float y, const char* text, void* font);
+
+const float cruisingY = 400.0f;      // Where the ship flies during the game
+const int maxEnemies = 6;
+const int startLives = 3;
+struct Enemy {
+    float x, y;  // Centre of the ship on screen
+    float speed;
+    bool active;
+};
+Enemy enemies[maxEnemies];
+int score = 0;
+int bestScore = 0;
+int lives = startLives;
+int hitCooldown = 0;   // Frames of safety (and blinking) after a hit
+int spawnTimer = 60;   // Frames until the next enemy appears
+bool leftHeld = false, rightHeld = false;
+bool demoMode = false; // Run with --demo and the ship flies itself
+int demoFrames = 0;
+int gameOverFrames = 0;
+
+// Collision boxes that follow the drawn shapes, so a touch you can see is
+// always a hit. Each box is an offset from the ship's or enemy's position:
+// left, right, bottom, top.
+struct Box { float l, r, b, t; };
+// Ship: the tall body and nose, then the wide swept-back wings
+const Box shipBoxes[] = { {-23.0f, 23.0f, -110.0f, 150.0f},
+                          {-67.5f, 67.5f, -125.0f,  -45.0f} };
+// Enemy (drawn at 1/3 scale): the ring and side pods, then the nose spike
+const Box enemyBoxes[] = { {-48.0f, 48.0f,   8.0f,  78.0f},
+                           {-17.0f, 17.0f, -90.0f,  13.0f} };
+
+bool Touches(float ax, float ay, const Box& a, float bx, float by, const Box& b) {
+    return ax + a.l < bx + b.r && ax + a.r > bx + b.l &&
+           ay + a.b < by + b.t && ay + a.t > by + b.b;
+}
+
+bool ShipTouchesEnemy(float ex, float ey) {
+    for (int s = 0; s < 2; ++s)
+        for (int e = 0; e < 2; ++e)
+            if (Touches(spaceshipPosX, spaceshipPosY, shipBoxes[s], ex, ey, enemyBoxes[e]))
+                return true;
+    return false;
+}
+
+void SpawnEnemy() {
+    for (int i = 0; i < maxEnemies; ++i) {
+        if (enemies[i].active) continue;
+        enemies[i].active = true;
+        enemies[i].x = 60.0f + rand() % 480;
+        enemies[i].y = 900.0f;
+        // Enemies get faster as the score climbs
+        enemies[i].speed = 3.0f + (rand() % 20) / 10.0f + score * 0.08f;
+        return;
+    }
+}
+
+bool ShipVisible() {
+    // Blink while recovering from a hit
+    return hitCooldown == 0 || (hitCooldown / 6) % 2 == 0;
+}
+
+// The demo pilot: slide away from any enemy that is about to reach the ship
+void DemoSteer() {
+    leftHeld = rightHeld = false;
+    float threatX = 0.0f;
+    float closest = 1e9f;
+    for (int i = 0; i < maxEnemies; ++i) {
+        const Enemy& e = enemies[i];
+        if (!e.active) continue;
+        float ahead = e.y - spaceshipPosY;
+        if (ahead < -150.0f || ahead > 550.0f) continue;
+        // Wing tip (67.5) plus enemy pod (48) plus a little room
+        if (fabsf(e.x - spaceshipPosX) > 130.0f) continue;
+        if (ahead < closest) { closest = ahead; threatX = e.x; }
+    }
+    if (closest < 1e9f) {
+        bool goLeft = threatX > spaceshipPosX;
+        if (goLeft && spaceshipPosX < 110.0f) goLeft = false;
+        if (!goLeft && spaceshipPosX > 490.0f) goLeft = true;
+        if (goLeft) leftHeld = true; else rightHeld = true;
+    } else if (spaceshipPosX < 260.0f) {
+        rightHeld = true; // Drift back toward the middle
+    } else if (spaceshipPosX > 340.0f) {
+        leftHeld = true;
+    }
+}
+
+void ResetGame() {
+    yOffset = 0.0f;
+    rocketY = 0.0f;
+    transitionOffset = 0.0f;
+    textPosY = 0.0f;
+    textSize = 1.0f;
+    elapsedTime = 0;
+    spaceshipPosX = 300.0f;
+    spaceshipPosY = 180.0f;
+    launch = false;
+    liftSpeed = 0.0f;
+    for (int i = 0; i < numExhaust; ++i) exhaust[i].life = 0.0f;
+    for (int i = 0; i < maxEnemies; ++i) enemies[i].active = false;
+    // The initialisers add shape points, so clear the old ones first
+    for (int i = 0; i < numAsteroids; ++i) asteroids[i].vertices.clear();
+    satellite.vertices.clear();
+    InitializeStars();
+    InitializeHoles();
+    InitializeAsteroids();
+    InitializePlanets();
+    InitializeSatellite();
+    InitializeCosmicAliens();
+    score = 0;
+    lives = startLives;
+    hitCooldown = 0;
+    spawnTimer = 60;
+    gameOver = false;
+    gameOverFrames = 0;
+    demoFrames = 0;
+}
+
+// Keep the endless flight going: anything that scrolls off the bottom is
+// moved back above the top of the screen.
+void WrapWorld() {
+    for (int i = 0; i < numStars; ++i) {
+        if (starPositions[i][1] - transitionOffset < -5.0f) starPositions[i][1] += 10000.0f;
+    }
+    for (int i = 0; i < numAsteroids; ++i) {
+        if (asteroids[i].y - transitionOffset < -asteroids[i].size) {
+            asteroids[i].y = transitionOffset + 820.0f + rand() % 2000;
+            asteroids[i].x = rand() % 600;
+        }
+    }
+    for (int i = 0; i < numPlanets; ++i) {
+        if (planets[i].y - transitionOffset < -planets[i].size) {
+            planets[i].y = transitionOffset + 850.0f + rand() % 3000;
+            planets[i].x = rand() % 600;
+        }
+    }
+}
+
+// One game step, called by the timer every frame
+void UpdateGame() {
+    if (demoMode) {
+        ++demoFrames;
+        if (!launch && !gameOver && demoFrames == 90) launch = true;
+        if (gameOver && gameOverFrames > 150) ResetGame();
+        if (launch) DemoSteer();
+    }
+    if (gameOver) { ++gameOverFrames; return; }
+    if (!launch) return;
+
+    // Smooth steering while a key is held
+    const float steerSpeed = 6.0f;
+    if (leftHeld)  spaceshipPosX -= steerSpeed;
+    if (rightHeld) spaceshipPosX += steerSpeed;
+    if (spaceshipPosX < 40.0f)  spaceshipPosX = 40.0f;
+    if (spaceshipPosX > 560.0f) spaceshipPosX = 560.0f;
+
+    WrapWorld();
+    if (spaceshipPosY < cruisingY) return; // Enemies wait until we are up
+
+    if (hitCooldown > 0) --hitCooldown;
+    if (--spawnTimer <= 0) {
+        SpawnEnemy();
+        int gap = 70 - score * 2;
+        spawnTimer = gap < 25 ? 25 : gap;
+    }
+
+    for (int i = 0; i < maxEnemies; ++i) {
+        Enemy& e = enemies[i];
+        if (!e.active) continue;
+        e.y -= e.speed;
+        if (e.y < -120.0f) { // Dodged it
+            e.active = false;
+            ++score;
+            if (score > bestScore) bestScore = score;
+            continue;
+        }
+        // Every enemy you touch costs a life and is destroyed, even while the
+        // ship is still blinking from the last hit, so nothing flies through
+        if (ShipTouchesEnemy(e.x, e.y)) {
+            e.active = false;
+            --lives;
+            hitCooldown = 90;
+            if (lives <= 0) {
+                gameOver = true;
+                launch = false; // Stops the scrolling and the engine
+                hitCooldown = 0; // Keep the ship visible on the game-over screen
+            }
+        }
+    }
+}
+
+void HandleGameKeyDown(unsigned char key) {
+    if (key == 'a' || key == 'A') leftHeld = true;
+    if (key == 'd' || key == 'D') rightHeld = true;
+    if ((key == 'r' || key == 'R') && gameOver) ResetGame();
+}
+
+void HandleKeyUp(unsigned char key, int x, int y) {
+    if (key == 'a' || key == 'A') leftHeld = false;
+    if (key == 'd' || key == 'D') rightHeld = false;
+}
+
+void HandleSpecialDown(int key, int x, int y) {
+    if (key == GLUT_KEY_LEFT) leftHeld = true;
+    if (key == GLUT_KEY_RIGHT) rightHeld = true;
+}
+
+void HandleSpecialUp(int key, int x, int y) {
+    if (key == GLUT_KEY_LEFT) leftHeld = false;
+    if (key == GLUT_KEY_RIGHT) rightHeld = false;
+}
+
+void DrawEnemies() {
+    for (int i = 0; i < maxEnemies; ++i) {
+        if (!enemies[i].active) continue;
+        glPushMatrix();
+        // The shape's centre is at about (300, 270) before the 1/3 scale
+        glTranslatef(enemies[i].x - 100.0f, enemies[i].y - 90.0f, 0.0f);
+        glScalef(1.0f / 3.0f, 1.0f / 3.0f, 1.0f);
+        DrawEnemyShape();
+        glPopMatrix();
+    }
+}
+
+void DrawGameHUD() {
+    char text[64];
+    if (launch || gameOver) {
+        glColor3f(1.0f, 1.0f, 1.0f);
+        sprintf(text, "SCORE  %d", score);
+        displayRasterText(15, 770, text, GLUT_BITMAP_HELVETICA_18);
+        sprintf(text, "LIVES  %d", lives);
+        displayRasterText(495, 770, text, GLUT_BITMAP_HELVETICA_18);
+    } else {
+        // Blinking prompt on the launch pad
+        if ((glutGet(GLUT_ELAPSED_TIME) / 500) % 2 == 0) {
+            glColor3f(1.0f, 1.0f, 1.0f);
+            displayRasterText(205, 35, "Press SPACE to launch", GLUT_BITMAP_HELVETICA_18);
+        }
+    }
+
+    if (gameOver) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glColor4f(0.0f, 0.0f, 0.0f, 0.6f);
+        glBegin(GL_QUADS);
+        glVertex2f(0, 0); glVertex2f(600, 0); glVertex2f(600, 800); glVertex2f(0, 800);
+        glEnd();
+        glDisable(GL_BLEND);
+
+        glColor3f(1.0f, 0.3f, 0.3f);
+        displayRasterText(235, 470, "GAME OVER", GLUT_BITMAP_TIMES_ROMAN_24);
+        glColor3f(1.0f, 1.0f, 1.0f);
+        sprintf(text, "Score: %d     Best: %d", score, bestScore);
+        displayRasterText(205, 420, text, GLUT_BITMAP_HELVETICA_18);
+        glColor3f(1.0f, 1.0f, 0.0f);
+        displayRasterText(210, 370, "Press R to play again", GLUT_BITMAP_HELVETICA_18);
     }
 }
 
@@ -856,6 +1206,9 @@ glEnd();
     glColor3f(0.0f, 0.0f, 0.0f);
     DrawCircle(moonX, moonY + yOffset, moonRadius, 100);
 
+    // Blending must be on for the see-through glow to show.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(1.0f, 1.0f, 1.0f, 0.5);
     glVertex2f(moonX, moonY + yOffset);
@@ -868,6 +1221,7 @@ glEnd();
         glVertex2f(moonX + x, moonY + y + yOffset);
     }
     glEnd();
+    glDisable(GL_BLEND);
 
 
 //crater on the moon
@@ -967,8 +1321,11 @@ glColor3f(0.5f, 0.5f, 0.0f);  // Light pink color
     glVertex2f(450, 550 + yOffset);
     glEnd();
 
+    DrawFlameTrail(); // Behind the ship, so the ship sits on top of the flame
+    if (ShipVisible()) { // Blinks after being hit
     drawFilledSpaceship();
     drawOutlinedSpaceship();
+    }
 
     glFlush();
 }
@@ -976,8 +1333,21 @@ glColor3f(0.5f, 0.5f, 0.0f);  // Light pink color
 // Timer function to update the scene
 void Timer(int value) {
 
+    UpdateGame(); // Steering, enemies, hits and score
+
     if (launch) {
         //spaceshipPosY += 5.0f; // Adjust speed as needed
+        // Lift the ship off the ground up to cruising height, then hold it
+        // there while the world scrolls past.
+        const float cruisingHeight = 400.0f;
+        if (spaceshipPosY < cruisingHeight) {
+            // Start slow and speed up, like a real lift-off
+            if (liftSpeed < 4.0f) liftSpeed += 0.06f;
+            spaceshipPosY += liftSpeed;
+            if (spaceshipPosY > cruisingHeight) spaceshipPosY = cruisingHeight;
+        }
+        SpawnExhaust();
+        UpdateExhaust();
         for (int i = 0; i < numStars; ++i) {
         starBrightness[i] += ((rand() % 100) / 5000.0f) - 0.01f;
         if (starBrightness[i] < 0.5f) starBrightness[i] = 0.5f;
@@ -1034,7 +1404,6 @@ void Timer(int value) {
             cosmicAliens[i].y = 800 + rand() % 2400;
             cosmicAliens[i].x = rand() % 600;
             cosmicAliens[i].size = (rand() % 50) + 30;
-            cosmicAliens[i].size = (rand() % 3) + 1;
         }
     }
 
@@ -1046,7 +1415,8 @@ void Timer(int value) {
             launch = false; // Reset launch state
             // Switch to new scene
             glutDisplayFunc(Display);
-            glutTimerFunc(0, Timer, 0); // Start the timer for new scene
+            // The timer is already running (it re-arms itself below), so
+            // starting a second one here would double the animation speed.
         }
     }
 
@@ -1083,6 +1453,7 @@ void Display() {
     DrawPlanets();
     DrawSatellite();
     DrawCosmicAliens();
+    DrawEnemies();
 
       if (showIntro) {
 if (moveText) {
@@ -1102,16 +1473,16 @@ if (moveText) {
         displayStrokeText(25, 250, 0.3f, "SPACE EXPLORATION");
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(200, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(126, 90, "Riqkesh", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(250, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(236, 90, "Odilon", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(300, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(333, 90, "Razan", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glColor3f(1.0, 1.0, 0.0); // Yellow color
-        displayRasterText(350, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
+        displayRasterText(424, 90, "Nouf", GLUT_BITMAP_TIMES_ROMAN_24);
 
         glPopMatrix();
 
@@ -1121,10 +1492,13 @@ if (moveText) {
     textPosY += 2.0f; // Move text upwards after 5 seconds
     textSize += 0.01f; // Increase text size
 }
+    }
 
+    DrawGameHUD(); // Score, lives, prompts and the game-over screen
+
+    // Show the finished frame every time, not only while the intro is on.
     glFlush();
     glutSwapBuffers(); // Use double buffering
-}
 }
 // Initialization function to set up OpenGL
 void Initial() {
@@ -1140,16 +1514,37 @@ void Initial() {
     InitializeCosmicAliens();
 }
 
+// Keep the 600 x 800 scene at its real shape in any window size.
+// The scene is centred and the spare space on the sides stays black.
+void Reshape(int width, int height) {
+    const float sceneAspect = 600.0f / 800.0f;
+    int viewW = width;
+    int viewH = static_cast<int>(width / sceneAspect);
+    if (viewH > height) {
+        viewH = height;
+        viewW = static_cast<int>(height * sceneAspect);
+    }
+    glViewport((width - viewW) / 2, (height - viewH) / 2, viewW, viewH);
+}
+
 int main(int argc, char** argv) {
     srand(static_cast<unsigned>(time(0)));
     glutInit(&argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--demo") == 0) demoMode = true; // Ship flies itself
+    }
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB); // Enable double buffering
     glutInitWindowSize(1300, 800);
     glutInitWindowPosition(0, 0);
     glutCreateWindow("Spaceship Launch to Space");
     Initial();
     glutDisplayFunc(Display);
+    glutReshapeFunc(Reshape);
     glutKeyboardFunc(HandleKeypress);
+    glutKeyboardUpFunc(HandleKeyUp);
+    glutSpecialFunc(HandleSpecialDown);
+    glutSpecialUpFunc(HandleSpecialUp);
+    glutIgnoreKeyRepeat(1); // Held keys steer smoothly instead of repeating
     glutTimerFunc(0, Timer, 0);
     glutMainLoop();
     return 0;
