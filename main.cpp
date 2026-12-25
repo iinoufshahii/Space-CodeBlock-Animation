@@ -901,9 +901,29 @@ bool demoMode = false; // Run with --demo and the ship flies itself
 int demoFrames = 0;
 int gameOverFrames = 0;
 
-// Rough collision boxes: half widths and the ship's vertical reach
-const float shipHalfWidth = 32.0f, shipBottom = 110.0f, shipTop = 140.0f;
-const float enemyHalfWidth = 38.0f, enemyHalfHeight = 80.0f;
+// Collision boxes that follow the drawn shapes, so a touch you can see is
+// always a hit. Each box is an offset from the ship's or enemy's position:
+// left, right, bottom, top.
+struct Box { float l, r, b, t; };
+// Ship: the tall body and nose, then the wide swept-back wings
+const Box shipBoxes[] = { {-23.0f, 23.0f, -110.0f, 150.0f},
+                          {-67.5f, 67.5f, -125.0f,  -45.0f} };
+// Enemy (drawn at 1/3 scale): the ring and side pods, then the nose spike
+const Box enemyBoxes[] = { {-48.0f, 48.0f,   8.0f,  78.0f},
+                           {-17.0f, 17.0f, -90.0f,  13.0f} };
+
+bool Touches(float ax, float ay, const Box& a, float bx, float by, const Box& b) {
+    return ax + a.l < bx + b.r && ax + a.r > bx + b.l &&
+           ay + a.b < by + b.t && ay + a.t > by + b.b;
+}
+
+bool ShipTouchesEnemy(float ex, float ey) {
+    for (int s = 0; s < 2; ++s)
+        for (int e = 0; e < 2; ++e)
+            if (Touches(spaceshipPosX, spaceshipPosY, shipBoxes[s], ex, ey, enemyBoxes[e]))
+                return true;
+    return false;
+}
 
 void SpawnEnemy() {
     for (int i = 0; i < maxEnemies; ++i) {
@@ -932,7 +952,8 @@ void DemoSteer() {
         if (!e.active) continue;
         float ahead = e.y - spaceshipPosY;
         if (ahead < -150.0f || ahead > 550.0f) continue;
-        if (fabsf(e.x - spaceshipPosX) > 125.0f) continue;
+        // Wing tip (67.5) plus enemy pod (48) plus a little room
+        if (fabsf(e.x - spaceshipPosX) > 130.0f) continue;
         if (ahead < closest) { closest = ahead; threatX = e.x; }
     }
     if (closest < 1e9f) {
@@ -1036,10 +1057,9 @@ void UpdateGame() {
             if (score > bestScore) bestScore = score;
             continue;
         }
-        bool overlapX = fabsf(e.x - spaceshipPosX) < shipHalfWidth + enemyHalfWidth;
-        bool overlapY = e.y - enemyHalfHeight < spaceshipPosY + shipTop &&
-                        e.y + enemyHalfHeight > spaceshipPosY - shipBottom;
-        if (overlapX && overlapY && hitCooldown == 0) {
+        // Every enemy you touch costs a life and is destroyed, even while the
+        // ship is still blinking from the last hit, so nothing flies through
+        if (ShipTouchesEnemy(e.x, e.y)) {
             e.active = false;
             --lives;
             hitCooldown = 90;
