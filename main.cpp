@@ -931,8 +931,8 @@ void DemoSteer() {
         const Enemy& e = enemies[i];
         if (!e.active) continue;
         float ahead = e.y - spaceshipPosY;
-        if (ahead < -150.0f || ahead > 450.0f) continue;
-        if (fabsf(e.x - spaceshipPosX) > 115.0f) continue;
+        if (ahead < -150.0f || ahead > 550.0f) continue;
+        if (fabsf(e.x - spaceshipPosX) > 125.0f) continue;
         if (ahead < closest) { closest = ahead; threatX = e.x; }
     }
     if (closest < 1e9f) {

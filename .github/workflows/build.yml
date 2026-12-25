@@ -59,8 +59,9 @@ jobs:
           APP=$!
           sleep 1
           # -nostdin: otherwise ffmpeg waits for keyboard input and never ends
-          timeout 120 ffmpeg -nostdin -y -loglevel error -f x11grab -video_size 1300x800 -framerate 24 -i :99 -t 32 \
-            -vf "crop=600:800:350:0,fps=12,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" \
+          # -draw_mouse 0 keeps the virtual screen's mouse cursor out of the video
+          timeout 180 ffmpeg -nostdin -y -loglevel error -f x11grab -draw_mouse 0 -video_size 1300x800 -framerate 20 -i :99 -t 30 \
+            -vf "crop=600:800:350:0,fps=10,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer" \
             demo/demo.gif
           kill -0 $APP
           kill $APP
