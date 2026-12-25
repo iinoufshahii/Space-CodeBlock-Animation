@@ -1,15 +1,23 @@
-# Space Exploration: a C++ OpenGL animation
+# Space Exploration: a C++ OpenGL animation and dodge game
 
 ![Build and run](https://github.com/iinoufshahii/Space-CodeBlock-Animation/actions/workflows/build.yml/badge.svg)
 
 A 2D animated space scene built with C++, OpenGL and GLUT in Code::Blocks.
 A spaceship waits on a red planet. Press Space and it launches, climbing past mountains,
 a glowing moon and a space station into deep space, where stars, asteroids, planets,
-a satellite, enemy ships and cosmic aliens drift by.
+a satellite, enemy ships and cosmic aliens drift by. Then the enemy ships attack, and you
+steer to dodge them for as long as you can.
 
+<p align="center">
+  <img src="docs/demo-game.gif" alt="Gameplay: the spaceship launches and dodges diving enemy ships while the score climbs" width="320">
+</p>
+
+<details>
+<summary>The original animation (before it became a game)</summary>
 <p align="center">
   <img src="docs/demo.gif" alt="Demo: intro titles, spaceship launch and the flight into deep space" width="360">
 </p>
+</details>
 
 Made for the Graphic Animation course (MMD2205) in July 2024 by
 **Riqkesh, Odilon, Razan and Nouf**.
