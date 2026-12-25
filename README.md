@@ -29,7 +29,7 @@ Made for the Graphic Animation course (MMD2205) in July 2024 by
 - **Deep space:** 2,000 twinkling stars, 100 jagged asteroids, shaded planets, a spinning satellite,
   three enemy ships and two wobbly pink aliens.
 - Everything is drawn from basic OpenGL shapes (triangles, quads, polygons and points).
-  There are no image files.
+  The animation itself loads no image files (the GIF above is only a recording for this page).
 
 ## Run it
 
