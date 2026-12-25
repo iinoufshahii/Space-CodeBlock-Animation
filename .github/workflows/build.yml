@@ -10,13 +10,14 @@ on:
 jobs:
   build-and-run:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install compiler and OpenGL libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ freeglut3-dev xvfb xdotool imagemagick
+          sudo apt-get install -y g++ freeglut3-dev xvfb xdotool imagemagick ffmpeg
 
       - name: Compile
         run: g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
@@ -46,3 +47,35 @@ jobs:
         with:
           name: screenshots
           path: screenshots/
+
+      # Runs the game with the self-flying demo pilot and records a GIF of the
+      # scene (the 600 x 800 play area in the middle of the window).
+      - name: Record demo GIF
+        run: |
+          mkdir -p demo
+          export DISPLAY=:99
+          pgrep Xvfb || (Xvfb :99 -screen 0 1300x800x24 & sleep 2)
+          ./space --demo &
+          APP=$!
+          sleep 1
+          # Step 1: record 30 s of the play area to a video file. Grabbing and
+          # making the GIF in one go was too slow for the screen grab to keep up.
+          # -nostdin: otherwise ffmpeg waits for keyboard input and never ends
+          # -draw_mouse 0 keeps the virtual screen's mouse cursor out of the video
+          timeout 120 ffmpeg -nostdin -y -loglevel error -f x11grab -draw_mouse 0 -video_size 1300x800 -framerate 20 -i :99 -t 30 \
+            -vf "crop=600:800:350:0" -c:v libx264 -preset ultrafast -crf 18 demo/demo.mp4
+          kill -0 $APP
+          kill $APP
+          # Step 2: turn the video into a small GIF, with the app already closed
+          timeout 300 ffmpeg -nostdin -y -loglevel error -i demo/demo.mp4 \
+            -vf "fps=10,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer" \
+            demo/demo.gif
+          rm demo/demo.mp4
+          ls -lh demo/
+
+      - name: Upload demo GIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-gif
+          path: demo/
