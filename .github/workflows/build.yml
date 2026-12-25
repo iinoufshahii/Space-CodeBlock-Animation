@@ -16,7 +16,7 @@ jobs:
       - name: Install compiler and OpenGL libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ freeglut3-dev xvfb xdotool imagemagick
+          sudo apt-get install -y g++ freeglut3-dev xvfb xdotool imagemagick ffmpeg
 
       - name: Compile
         run: g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
@@ -46,3 +46,27 @@ jobs:
         with:
           name: screenshots
           path: screenshots/
+
+      # Runs the game with the self-flying demo pilot and records a GIF of the
+      # scene (the 600 x 800 play area in the middle of the window).
+      - name: Record demo GIF
+        run: |
+          mkdir -p demo
+          export DISPLAY=:99
+          pgrep Xvfb || (Xvfb :99 -screen 0 1300x800x24 & sleep 2)
+          ./space --demo &
+          APP=$!
+          sleep 1
+          ffmpeg -y -loglevel error -f x11grab -video_size 1300x800 -framerate 24 -i :99 -t 32 \
+            -vf "crop=600:800:350:0,fps=12,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" \
+            demo/demo.gif
+          kill -0 $APP
+          kill $APP
+          ls -lh demo/
+
+      - name: Upload demo GIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-gif
+          path: demo/

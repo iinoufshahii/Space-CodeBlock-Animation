@@ -19,8 +19,19 @@ Made for the Graphic Animation course (MMD2205) in July 2024 by
 | Key | What it does |
 |---|---|
 | Space | Launch the spaceship |
-| A / D | Move the ship left / right |
+| A / D or ← / → | Steer the ship left / right (hold to keep moving) |
+| R | Play again after game over |
 | Esc | Quit |
+
+## How to play
+
+Once the ship reaches cruising height, enemy ships start diving at you from the top.
+Steer left and right to dodge them. Every enemy that gets past you scores a point,
+and they come faster as your score climbs. A hit costs one of your three lives (the ship
+blinks for a moment while it recovers). Lose all three and it's game over: press **R**
+to try again and beat your best score.
+
+Run `./space --demo` to let the ship fly and dodge by itself.
 
 ## What's in the scene
 
@@ -46,7 +57,8 @@ g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
 ```
 
 Every pull request is also built and run automatically on GitHub (see `.github/workflows/build.yml`),
-which saves screenshots of the intro, the launch and deep space.
+which saves screenshots of the intro, the launch and deep space, plus a demo GIF of the
+self-flying pilot dodging enemies.
 
 ## Project layout
 
