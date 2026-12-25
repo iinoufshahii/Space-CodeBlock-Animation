@@ -791,6 +791,78 @@ void HandleKeypress(unsigned char key, int x, int y) {
     }
 }
 
+// ---- Engine flame and exhaust trail --------------------------------------
+// The flame flickers under the nozzle while the engine is on, and small
+// puffs of exhaust drift down from it and fade away.
+const int numExhaust = 60;
+struct ExhaustPuff {
+    float x, y;
+    float size;
+    float life; // 1 = just born, 0 = gone
+};
+ExhaustPuff exhaust[numExhaust];
+int nextExhaust = 0;
+float liftSpeed = 0.0f; // Grows during lift-off so the ship eases upward
+
+// Spawn one puff at the nozzle (called every frame while launching)
+void SpawnExhaust() {
+    ExhaustPuff& p = exhaust[nextExhaust];
+    p.x = spaceshipPosX + (rand() % 13 - 6);
+    p.y = spaceshipPosY - 115.0f;
+    p.size = 4.0f + rand() % 4;
+    p.life = 1.0f;
+    nextExhaust = (nextExhaust + 1) % numExhaust;
+}
+
+// Move puffs down, grow them and fade them out
+void UpdateExhaust() {
+    for (int i = 0; i < numExhaust; ++i) {
+        if (exhaust[i].life <= 0.0f) continue;
+        exhaust[i].y -= 4.0f;
+        exhaust[i].x += (rand() % 3 - 1) * 0.5f;
+        exhaust[i].size += 0.25f;
+        exhaust[i].life -= 0.025f;
+    }
+}
+
+void DrawFlameTrail() {
+    if (!launch) return;
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    // Exhaust puffs: warm orange that cools to grey as they fade
+    for (int i = 0; i < numExhaust; ++i) {
+        const ExhaustPuff& p = exhaust[i];
+        if (p.life <= 0.0f) continue;
+        glColor4f(0.6f + 0.4f * p.life, 0.4f * p.life + 0.3f, 0.3f, p.life * 0.6f);
+        DrawCircle(p.x, p.y, p.size, 12);
+    }
+
+    float nozzleY = spaceshipPosY - 110.0f;
+    float flicker = (rand() % 20);
+
+    // Outer flame: red-orange, longer
+    glBegin(GL_TRIANGLES);
+    glColor4f(1.0f, 0.35f, 0.0f, 0.9f);
+    glVertex2f(spaceshipPosX - 11.0f, nozzleY);
+    glVertex2f(spaceshipPosX + 11.0f, nozzleY);
+    glColor4f(1.0f, 0.1f, 0.0f, 0.0f);
+    glVertex2f(spaceshipPosX, nozzleY - 55.0f - flicker);
+    glEnd();
+
+    // Inner flame: bright yellow-white core, shorter
+    glBegin(GL_TRIANGLES);
+    glColor4f(1.0f, 1.0f, 0.7f, 1.0f);
+    glVertex2f(spaceshipPosX - 6.0f, nozzleY);
+    glVertex2f(spaceshipPosX + 6.0f, nozzleY);
+    glColor4f(1.0f, 0.8f, 0.0f, 0.0f);
+    glVertex2f(spaceshipPosX, nozzleY - 30.0f - flicker * 0.5f);
+    glEnd();
+
+    glDisable(GL_BLEND);
+}
+
 // Draw the entire scene
 void DrawScenery() {
         float yOffset2 = -100.0f;  // Adjust this value to make the scenery float higher
@@ -972,6 +1044,7 @@ glColor3f(0.5f, 0.5f, 0.0f);  // Light pink color
     glVertex2f(450, 550 + yOffset);
     glEnd();
 
+    DrawFlameTrail(); // Behind the ship, so the ship sits on top of the flame
     drawFilledSpaceship();
     drawOutlinedSpaceship();
 
@@ -987,8 +1060,13 @@ void Timer(int value) {
         // there while the world scrolls past.
         const float cruisingHeight = 400.0f;
         if (spaceshipPosY < cruisingHeight) {
-            spaceshipPosY += 3.0f;
+            // Start slow and speed up, like a real lift-off
+            if (liftSpeed < 4.0f) liftSpeed += 0.06f;
+            spaceshipPosY += liftSpeed;
+            if (spaceshipPosY > cruisingHeight) spaceshipPosY = cruisingHeight;
         }
+        SpawnExhaust();
+        UpdateExhaust();
         for (int i = 0; i < numStars; ++i) {
         starBrightness[i] += ((rand() % 100) / 5000.0f) - 0.01f;
         if (starBrightness[i] < 0.5f) starBrightness[i] = 0.5f;
