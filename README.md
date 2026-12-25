@@ -1,14 +1,12 @@
 # Space Exploration: a C++ OpenGL animation
 
-![Build and run](https://github.com/iinoufshahii/Space-CodeBlock-Animation/actions/workflows/build.yml/badge.svg)
-
 A 2D animated space scene built with C++, OpenGL and GLUT in Code::Blocks.
-A spaceship waits on a red planet. Press Space and it launches, climbing past mountains,
-a glowing moon and a space station into deep space, where stars, asteroids, planets,
-a satellite, enemy ships and cosmic aliens drift by.
+A spaceship waits on a red planet. Press Space to start the space-scene animation; the ship
+shifts upward slightly as stars, asteroids, planets, a satellite, enemy ships and cosmic aliens
+move through the scene.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Demo: intro titles, spaceship launch and the flight into deep space" width="360">
+  <img src="docs/demo.gif" alt="Demo: intro titles and the animated space scene" width="360">
 </p>
 
 Made for the Graphic Animation course (MMD2205) in July 2024 by
@@ -18,7 +16,7 @@ Made for the Graphic Animation course (MMD2205) in July 2024 by
 
 | Key | What it does |
 |---|---|
-| Space | Launch the spaceship |
+| Space | Start the space-scene animation; the ship shifts upward slightly |
 | A / D | Move the ship left / right |
 | Esc | Quit |
 
@@ -29,7 +27,7 @@ Made for the Graphic Animation course (MMD2205) in July 2024 by
 - **Deep space:** 2,000 twinkling stars, 100 jagged asteroids, shaded planets, a spinning satellite,
   three enemy ships and two wobbly pink aliens.
 - Everything is drawn from basic OpenGL shapes (triangles, quads, polygons and points).
-  There are no image files.
+  The scene uses no image assets; the demo GIF is included in `docs/`.
 
 ## Run it
 
@@ -38,16 +36,6 @@ Made for the Graphic Animation course (MMD2205) in July 2024 by
 2. Open `SpaceFinal.cbp`.
 3. Build and run (F9).
 
-### Linux, or any machine with g++ and freeglut
-```bash
-sudo apt-get install g++ freeglut3-dev
-g++ -Wall -O2 -o space main.cpp -lglut -lGLU -lGL
-./space
-```
-
-Every pull request is also built and run automatically on GitHub (see `.github/workflows/build.yml`),
-which saves screenshots of the intro, the launch and deep space.
-
 ## Project layout
 
 | Path | What it is |
@@ -55,7 +43,6 @@ which saves screenshots of the intro, the launch and deep space.
 | `main.cpp` | The whole animation |
 | `SpaceFinal.cbp` | Code::Blocks project file |
 | `drafts/Space/` | The earlier first draft, kept for reference |
-| `.github/workflows/build.yml` | Automatic build-and-run check |
 
 ## Branches
 
