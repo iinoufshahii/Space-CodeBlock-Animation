@@ -10,7 +10,7 @@ on:
 jobs:
   build-and-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -58,13 +58,19 @@ jobs:
           ./space --demo &
           APP=$!
           sleep 1
+          # Step 1: record 30 s of the play area to a video file. Grabbing and
+          # making the GIF in one go was too slow for the screen grab to keep up.
           # -nostdin: otherwise ffmpeg waits for keyboard input and never ends
           # -draw_mouse 0 keeps the virtual screen's mouse cursor out of the video
-          timeout 180 ffmpeg -nostdin -y -loglevel error -f x11grab -draw_mouse 0 -video_size 1300x800 -framerate 20 -i :99 -t 30 \
-            -vf "crop=600:800:350:0,fps=10,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer" \
-            demo/demo.gif
+          timeout 120 ffmpeg -nostdin -y -loglevel error -f x11grab -draw_mouse 0 -video_size 1300x800 -framerate 20 -i :99 -t 30 \
+            -vf "crop=600:800:350:0" -c:v libx264 -preset ultrafast -crf 18 demo/demo.mp4
           kill -0 $APP
           kill $APP
+          # Step 2: turn the video into a small GIF, with the app already closed
+          timeout 300 ffmpeg -nostdin -y -loglevel error -i demo/demo.mp4 \
+            -vf "fps=10,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer" \
+            demo/demo.gif
+          rm demo/demo.mp4
           ls -lh demo/
 
       - name: Upload demo GIF
